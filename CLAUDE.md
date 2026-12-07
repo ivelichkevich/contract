@@ -45,7 +45,7 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
    USER_DIR=$(dirname "$PROP_FILE")
    cd "$USER_DIR"
 
-   # Generate DOCX
+   # Generate DOCX (templates loaded relative to JAR, no copying needed)
    java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar "$(basename "$PROP_FILE")"
 
    # Convert first generated DOCX to PDF as contract_def.pdf
