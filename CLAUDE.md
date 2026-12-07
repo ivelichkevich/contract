@@ -12,22 +12,23 @@ mvn package
 
 ## Usage
 ```bash
-# From user profile directory:
-java -jar ../../../java/contract/target/generator-1.0-SNAPSHOT.jar User_Name.properties
+java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /path/to/client/User_Name.properties
 ```
 - Reads properties from `.properties` file
-- Loads templates from `templates/*.docx` (relative to JAR or CWD)
-- Outputs `Generated_<template>_<lastname>.docx` in same dir as `.properties`
+- Loads `templates/template_*.docx` relative to JAR location
+- Outputs `Generated_<N>_<lastname>.docx` in same dir as `.properties`
 - Looks for signature at `<dir>/<First_Last>/sign.png`
 - Placeholders: `${first-name}`, `${last-name}`, `${salary}`, `${position}`, etc. + `[SIGNATURE]` marker
+- Supports spaces inside placeholders: `${ key }`
+- Processes body, tables, headers and footers
 
 ## Templates (in `templates/`)
 | File | Size | Notes |
 |------|------|-------|
-| `c2.docx`, `c3.docx` | ~26K | Main contract templates |
-| `c4.docx` | 130K | Complex template |
-| `contract_1.docx`, `contract_2.docx` | 59-90K | Variants |
-| `template_1-3.docx` | 72-102K | Additional templates |
+| `template_1.docx` | ~94K | Professional Service Agreement |
+| `template_2.docx` | ~92K | Employment Contract (remote work) |
+| `c2.docx`, `c3.docx`, `c4.docx` | — | Not used (no placeholders) |
+| `contract_1.docx`, `contract_2.docx` | — | Source files, not used directly |
 
 ## Integration into PS (TODO)
 
@@ -43,10 +44,10 @@ java -jar ../../../java/contract/target/generator-1.0-SNAPSHOT.jar User_Name.pro
    PROP_FILE=$1
    USER_DIR=$(dirname "$PROP_FILE")
    cd "$USER_DIR"
-   
+
    # Generate DOCX
-   java -jar ../../../java/contract/target/generator-1.0-SNAPSHOT.jar "$(basename "$PROP_FILE")"
-   
+   java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar "$(basename "$PROP_FILE")"
+
    # Convert first generated DOCX to PDF as contract_def.pdf
    libreoffice --headless --convert-to pdf Generated_*.docx
    mv Generated_*.pdf contract_def.pdf
@@ -65,10 +66,18 @@ java -jar ../../../java/contract/target/generator-1.0-SNAPSHOT.jar User_Name.pro
 - LibreOffice (for PDF conversion in pipeline)
 
 ## Source
-`src/main/java/ContractGenerator.java` — single file, ~170 lines.
+`src/main/java/ContractGenerator.java` — main generator.
 - `main()` — loads props, finds templates, processes each
-- `generateFromTemplate()` — POI document processing
+- `generateFromTemplate()` — POI document processing (body + headers + footers)
 - `replaceTextInParagraph()` — handles `${key}` placeholders + `[SIGNATURE]` insertion
-- Supports both `${key}` and `${key_with_underscores}` placeholders
+- Supports `${key}`, `${ key }` and `${key_with_underscores}` placeholders
 - Preserves first run's formatting (bold, italic, font, size)
-- Inserts signature image (150×50 EMU) or fallback line
+- Inserts signature image (150×50 px, converted to EMU) or fallback line
+
+`src/main/java/TemplateCreator.java` — regenerates `templates/template_2.docx` from `contract_1.docx`.
+- Replaces employee/contract data with placeholders
+- Keeps employer data and employer signature hardcoded
+- Run: `java -cp target/generator-1.0-SNAPSHOT.jar TemplateCreator`
+
+## Helper scripts
+- `extract_templates.py` — extracts text from all templates for inspection
