@@ -3,6 +3,7 @@ import org.apache.poi.xwpf.usermodel.*;
 import java.io.*;
 import java.net.URI;
 import java.nio.file.*;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +38,17 @@ public class ContractGenerator {
             // Если в properties есть income, но нет salary, приравниваем их
             if (props.getProperty("salary") == null && props.getProperty("income") != null) {
                 props.setProperty("salary", props.getProperty("income"));
+            }
+
+            // Дат договора в properties клиентов нет. Чтобы в шаблонах 4-6
+            // не оставалось пустых мест ("valid till ."), подставляем:
+            //   start        — сегодняшняя дата
+            //   contract-end — start + visa_duration месяцев (по умолчанию 12)
+            if (isBlank(props.getProperty("start"))) {
+                props.setProperty("start", LocalDate.now().format(DATE_FORMAT));
+            }
+            if (isBlank(props.getProperty("contract-end"))) {
+                props.setProperty("contract-end", defaultContractEnd(props.getProperty("start"), props.getProperty("visa_duration")));
             }
 
             String firstName = props.getProperty("first-name", "Unknown");
@@ -220,7 +232,35 @@ public class ContractGenerator {
                 result = replacePlaceholder(result, underscoreKey, value);
             }
         }
-        return result;
+        // Ключей, которых нет в properties (например, inn, snils, contract-end),
+        // в готовом договоре быть не должно — вычищаем оставшиеся ${...}
+        return UNRESOLVED_PLACEHOLDER.matcher(result).replaceAll("");
+    }
+
+    private static final Pattern UNRESOLVED_PLACEHOLDER = Pattern.compile("\\$\\{\\s*[A-Za-z0-9_-]+\\s*\\}");
+
+    private static final java.time.format.DateTimeFormatter DATE_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /** Дата окончания договора: start + visa_duration месяцев (по умолчанию 12). */
+    private static String defaultContractEnd(String start, String visaDuration) {
+        java.time.LocalDate begin;
+        try {
+            begin = java.time.LocalDate.parse(start, DATE_FORMAT);
+        } catch (Exception e) {
+            begin = java.time.LocalDate.now();
+        }
+        int months = 12;
+        try {
+            if (!isBlank(visaDuration)) months = Integer.parseInt(visaDuration.trim());
+        } catch (NumberFormatException ignored) {
+            // оставляем 12 месяцев
+        }
+        return begin.plusMonths(months).format(DATE_FORMAT);
     }
 
     private static String replacePlaceholder(String text, String key, String value) {

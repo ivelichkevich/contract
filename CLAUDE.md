@@ -21,14 +21,21 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
 - Placeholders: `${first-name}`, `${last-name}`, `${salary}`, `${position}`, etc. + `[SIGNATURE]` marker
 - Supports spaces inside placeholders: `${ key }`
 - Processes body, tables, headers and footers
+- Date defaults: if `start` is absent, today's date (`dd-MM-yyyy`); if `contract-end` is absent, `start + visa_duration` months (default 12). These are needed by template_4/5/6
+- Unknown `${...}` placeholders are removed from the output (never leak literally)
 
 ## Templates (in `templates/`)
-| File | Size | Notes |
-|------|------|-------|
-| `template_1.docx` | ~94K | Professional Service Agreement |
-| `template_2.docx` | ~92K | Employment Contract (remote work) |
-| `c2.docx`, `c3.docx`, `c4.docx` | — | Not used (no placeholders) |
-| `contract_1.docx`, `contract_2.docx` | — | Source files, not used directly |
+| File | Notes |
+|------|-------|
+| `template_1.docx` | Professional Service Agreement |
+| `template_2.docx` | Employment Contract (remote work) |
+| `template_3.docx` | Employment contract; employer signature is a page-absolute VML image (`margin-top:566pt`) — moved down so it no longer overlaps the text (backup: `template_3.docx.bak`) |
+| `template_4.docx` | from `c2.docx` — BONTROMAR LLC (employer fixed) / employee fields as placeholders |
+| `template_5.docx` | from `c3.docx` — IE Riabov (employer fixed) / employee fields as placeholders |
+| `template_6.docx` | from `c4.docx` — PandaDoc (client fixed) / contractor fields as placeholders; SOW exhibits (`October 15th, 2022`, USD amounts) intentionally untouched |
+| `c2.docx`, `c3.docx`, `c4.docx` | Sources for template_4/5/6 |
+| `contract_1.docx`, `contract_2.docx` | Source files, not used directly |
+
 
 ## Integration into PS (TODO)
 
@@ -81,3 +88,12 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
 
 ## Helper scripts
 - `extract_templates.py` — extracts text from all templates for inspection
+- `make_templates.py` — regenerates `template_4/5/6.docx` from `c2/c3/c4.docx`
+  - `python3 make_templates.py` (needs `lxml`); edits raw `word/document.xml` via lxml,
+    so images, VML shapes, hyperlinks and tables are preserved (unlike POI)
+  - Replacement lists `C2`/`C3`/`C4` at the top of the file map original personal data to
+    `${...}` placeholders (employee name, address, phone, e-mail, passport, occupation,
+    salary, contract dates); employer data stays hardcoded
+  - Employee INN/SNILS are not present in client properties, so those lines become
+    `Passport ${travelDocNum} issued ${issuedDate}`
+  - Verifies that no original strings remain (`check_leftovers`)
