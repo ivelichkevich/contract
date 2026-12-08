@@ -16,7 +16,7 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
 ```
 - Reads properties from `.properties` file
 - Loads `templates/template_*.docx` relative to JAR location
-- Outputs `Generated_<N>_<lastname>.docx` in same dir as `.properties`
+- Outputs `contract_<N>.docx` in same dir as `.properties`
 - Looks for signature at `<dir>/<First_Last>/sign.png`
 - Placeholders: `${first-name}`, `${last-name}`, `${salary}`, `${position}`, etc. + `[SIGNATURE]` marker
 - Supports spaces inside placeholders: `${ key }`

@@ -74,9 +74,9 @@ public class ContractGenerator {
 
             // Проходимся по каждому шаблону в папке
             for (File template : templateFiles) {
-                // Убираем префикс template_ из имени выходного файла
+                // template_1.docx -> contract_1.docx
                 String baseName = template.getName().replace(".docx", "").replaceFirst("^template_", "");
-                String docName = "Generated_" + baseName + "_" + lastName + ".docx";
+                String docName = "contract_" + baseName + ".docx";
                 Path outputPath = baseDir.resolve(docName);
 
                 generateFromTemplate(template, outputPath.toFile(), props, signatureFile);
@@ -162,14 +162,25 @@ public class ContractGenerator {
                 p.removeRun(i);
             }
 
-            // Вставляем очищенный и замененный текст
+            // Вставляем очищенный и замененный текст.
+            // Символы табуляции (\t) восстанавливаем как <w:tab/>, иначе номер
+            // пункта ("1.5", "2.1.") прилипает к тексту.
             if (!replacedText.trim().isEmpty()) {
-                XWPFRun newRun = p.createRun();
-                newRun.setText(replacedText);
-                newRun.setBold(isBold);
-                newRun.setItalic(isItalic);
-                if (fontFamily != null) newRun.setFontFamily(fontFamily);
-                if (fontSize != -1) newRun.setFontSize(fontSize);
+                String[] parts = replacedText.split("\t", -1);
+                for (int i = 0; i < parts.length; i++) {
+                    if (i > 0) {
+                        p.createRun().addTab();
+                    }
+                    if (parts[i].isEmpty()) {
+                        continue;
+                    }
+                    XWPFRun newRun = p.createRun();
+                    newRun.setText(parts[i]);
+                    newRun.setBold(isBold);
+                    newRun.setItalic(isItalic);
+                    if (fontFamily != null) newRun.setFontFamily(fontFamily);
+                    if (fontSize != -1) newRun.setFontSize(fontSize);
+                }
             }
 
             // Если была метка подписи, вставляем картинку
