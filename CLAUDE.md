@@ -21,23 +21,33 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
 - Placeholders: `${first-name}`, `${last-name}`, `${salary}`, `${position}`, etc. + `[SIGNATURE]` marker
 - Supports spaces inside placeholders: `${ key }`
 - Processes body, tables, headers and footers
-- Date defaults: if `start` is absent, today's date (`dd-MM-yyyy`); if `contract-end` is absent, `start + visa_duration` months (default 12). These are needed by template_4/5/6
+- Date defaults: if `start` is absent, today's date (`dd-MM-yyyy`); if `contract-end` is absent, `start + visa_duration` months (default 12)
 - Unknown `${...}` placeholders are removed from the output (never leak literally)
 
 ## Templates (in `templates/`)
+Templates are the only sources now — the original `c2/c3/c4.docx` drafts were deleted;
+edit `template_*.docx` directly.
+
 | File | Notes |
 |------|-------|
 | `template_1.docx` | Professional Service Agreement |
 | `template_2.docx` | Employment Contract (remote work) |
 | `template_3.docx` | Employment contract; employer signature is a page-absolute VML image (`margin-top:566pt`) — moved down so it no longer overlaps the text (backup: `template_3.docx.bak`) |
-| `template_4.docx` | from `c2.docx` — BONTROMAR LLC (employer fixed) / employee fields as placeholders |
-| `template_5.docx` | from `c3.docx` — IE Riabov (employer fixed) / employee fields as placeholders |
-| `template_6.docx` | from `c4.docx` — PandaDoc (client fixed) / contractor fields as placeholders; SOW exhibits (`October 15th, 2022`, USD amounts) intentionally untouched |
-| `c2.docx`, `c3.docx`, `c4.docx` | Sources for template_4/5/6 |
+| `template_4.docx` | BONTROMAR LLC (employer fixed) / employee fields as placeholders |
+| `template_5.docx` | IE Riabov (employer fixed) / employee fields as placeholders |
 | `contract_1.docx`, `contract_2.docx` | Source files, not used directly |
 
 
-## Integration into PS (TODO)
+## Integration into PS
+
+`/home/ihar/projects/ps/generate_contract.sh` (called from `do.sh` for `e33g`):
+1. Builds all `contract_<N>.docx` via this JAR
+2. Converts each to PDF with LibreOffice
+3. Randomly picks one generated `contract_<N>.pdf` and hard-links it as `contract.pdf`
+   (`ln -f`); `do.sh` therefore finds `contract.pdf` and skips regeneration
+
+The older signing block in `do.sh` (`contract_def.pdf` → `contract13.pdf` / `contract34.pdf`)
+is not triggered, because `generate_contract.sh` no longer produces `contract_def.pdf`.
 
 ### Required steps:
 1. **Build JAR** — `mvn package` in this dir
@@ -45,23 +55,9 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
    ```bash
    sudo apt install libreoffice
    ```
-3. **Create wrapper script** (e.g., `generate_contract.sh` in PS root):
+3. **Call from `do.sh`** (already present, around line 1092):
    ```bash
-   #!/bin/bash
-   PROP_FILE=$1
-   USER_DIR=$(dirname "$PROP_FILE")
-   cd "$USER_DIR"
-
-   # Generate DOCX (templates loaded relative to JAR, no copying needed)
-   java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar "$(basename "$PROP_FILE")"
-
-   # Convert first generated DOCX to PDF as contract_def.pdf
-   libreoffice --headless --convert-to pdf Generated_*.docx
-   mv Generated_*.pdf contract_def.pdf
-   ```
-4. **Call from `do.sh`** before contract processing (around line 1086):
-   ```bash
-   if [ ! -f contract_def.pdf ]; then
+   if ([ "$visa" = "e33g" ] || [ "$visa_new" = "e33g" ]) && [ ! -f contract.pdf ]; then
        ../../generate_contract.sh "$prop_file"
    fi
    ```
@@ -85,15 +81,3 @@ java -jar /home/ihar/projects/java/contract/target/generator-1.0-SNAPSHOT.jar /p
 - Replaces employee/contract data with placeholders
 - Keeps employer data and employer signature hardcoded
 - Run: `java -cp target/generator-1.0-SNAPSHOT.jar TemplateCreator`
-
-## Helper scripts
-- `extract_templates.py` — extracts text from all templates for inspection
-- `make_templates.py` — regenerates `template_4/5/6.docx` from `c2/c3/c4.docx`
-  - `python3 make_templates.py` (needs `lxml`); edits raw `word/document.xml` via lxml,
-    so images, VML shapes, hyperlinks and tables are preserved (unlike POI)
-  - Replacement lists `C2`/`C3`/`C4` at the top of the file map original personal data to
-    `${...}` placeholders (employee name, address, phone, e-mail, passport, occupation,
-    salary, contract dates); employer data stays hardcoded
-  - Employee INN/SNILS are not present in client properties, so those lines become
-    `Passport ${travelDocNum} issued ${issuedDate}`
-  - Verifies that no original strings remain (`check_leftovers`)
